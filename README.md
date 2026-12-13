@@ -1,6 +1,6 @@
 # 全能圖鑑系統 (aCollectionBook) - Paper 插件
 
-一個專為 Paper MC 26.3 (26.3.build.140-beta) / Java 25 伺服器打造的高性能全能圖鑑系統插件。
+一個專為 Paper MC 26.3 / 26.4 / Java 25 伺服器打造的高性能全能圖鑑系統插件。
 
 ## 功能特點
 
@@ -35,10 +35,15 @@
    ```bash
    mvn clean package
    ```
-2. 將 `target/aCollectionBook-1.2.0-beta.1.jar` 放入伺服器的 `plugins/` 資料夾。
+2. 將 `target/aCollectionBook-1.3.0.jar` 放入伺服器的 `plugins/` 資料夾。
 3. 重啟伺服器或使用 PlugMan/Paper 載入即可。
 
 ## 更新日誌 (Changelog)
+
+- **v1.3.0 (支援 Minecraft 26.4)**
+  - 同步更新 Minecraft 26.4 官方繁體中文語系檔（`minecraft_zh_tw.json`），補齊新物品、方塊與生物譯名。
+  - 修復 `RELEASE` 頻道更新檢查誤推播與選取 `BETA` 測試版的問題。
+  - 新增 GitHub Actions 自動預發佈、正式發佈與 Modrinth 同步流程。
 
 - **v1.2.0-beta.1 (GitHub Releases 雙軌自動更新機制)**
   - 移植並整合 GitHub Releases 雙軌（正式穩定版 / 搶先測試版）自動更新系統。
