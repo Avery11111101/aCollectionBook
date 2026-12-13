@@ -63,15 +63,21 @@ public final class UpdateService {
     }
 
     /**
-     * 是否有可用更新（不論正式或測試版）
+     * 是否有可用更新（依 updater.channel 決定是否納入測試版）
      */
     public boolean hasUpdate() {
-        if (cachedCatalog == null) return false;
-        String current = plugin.getDescription().getVersion();
-        boolean hasOfficial = cachedCatalog.latestOfficial() != null
-                && isNewerVersion(current, cachedCatalog.latestOfficial().tagName());
-        boolean hasBeta = cachedCatalog.latestBeta() != null
-                && isNewerVersion(current, cachedCatalog.latestBeta().tagName());
+        return hasUpdate(cachedCatalog, plugin.getDescription().getVersion(), getConfiguredChannel());
+    }
+
+    static boolean hasUpdate(UpdateCatalog catalog, String currentVersion, String channel) {
+        if (catalog == null) return false;
+        boolean hasOfficial = catalog.latestOfficial() != null
+                && isNewerVersion(currentVersion, catalog.latestOfficial().tagName());
+        if (!isBetaChannel(channel)) {
+            return hasOfficial;
+        }
+        boolean hasBeta = catalog.latestBeta() != null
+                && isNewerVersion(currentVersion, catalog.latestBeta().tagName());
         return hasOfficial || hasBeta;
     }
 
@@ -80,19 +86,30 @@ public final class UpdateService {
     }
 
     public ReleaseInfo getCachedLatestRelease() {
-        if (cachedCatalog == null) return null;
-        String channel = plugin.getConfig().getString("updater.channel", "RELEASE").trim().toUpperCase();
-        String current = plugin.getDescription().getVersion();
+        return getCachedLatestRelease(cachedCatalog, plugin.getDescription().getVersion(), getConfiguredChannel());
+    }
 
-        if ("BETA".equals(channel) && cachedCatalog.latestBeta() != null) {
-            if (isNewerVersion(current, cachedCatalog.latestBeta().tagName())) {
-                return cachedCatalog.latestBeta();
-            }
+    static ReleaseInfo getCachedLatestRelease(UpdateCatalog catalog, String currentVersion, String channel) {
+        if (catalog == null) return null;
+        if (!isBetaChannel(channel)) {
+            // RELEASE 頻道嚴格忽略測試版，僅回傳正式版
+            return catalog.latestOfficial();
         }
-        if (cachedCatalog.latestOfficial() != null && isNewerVersion(current, cachedCatalog.latestOfficial().tagName())) {
-            return cachedCatalog.latestOfficial();
+        if (catalog.latestBeta() != null && isNewerVersion(currentVersion, catalog.latestBeta().tagName())) {
+            return catalog.latestBeta();
         }
-        return cachedCatalog.latestBeta() != null ? cachedCatalog.latestBeta() : cachedCatalog.latestOfficial();
+        if (catalog.latestOfficial() != null && isNewerVersion(currentVersion, catalog.latestOfficial().tagName())) {
+            return catalog.latestOfficial();
+        }
+        return catalog.latestBeta() != null ? catalog.latestBeta() : catalog.latestOfficial();
+    }
+
+    private String getConfiguredChannel() {
+        return plugin.getConfig().getString("updater.channel", "RELEASE");
+    }
+
+    private static boolean isBetaChannel(String channel) {
+        return channel != null && "BETA".equals(channel.trim().toUpperCase());
     }
 
     /**
@@ -125,7 +142,10 @@ public final class UpdateService {
                 plugin.getLogger().info("   頁面: " + catalog.latestBeta().htmlUrl());
             }
 
-            if (autoDownload && (hasOfficial || hasBeta)) {
+            boolean isBeta = isBetaChannel(getConfiguredChannel());
+            boolean hasChannelUpdate = hasOfficial || (isBeta && hasBeta);
+
+            if (autoDownload && hasChannelUpdate) {
                 plugin.getLogger().info("已啟用 updater.auto-download，正在背景下載更新檔案...");
                 downloadUpdate(null, null, null);
             } else if (!hasOfficial && !hasBeta) {
@@ -517,6 +537,11 @@ public final class UpdateService {
     }
 
     private ReleaseInfo selectTargetRelease(UpdateCatalog catalog, String channelChoice) {
+        return selectTargetRelease(catalog, plugin.getDescription().getVersion(), getConfiguredChannel(), channelChoice);
+    }
+
+    static ReleaseInfo selectTargetRelease(UpdateCatalog catalog, String currentVersion, String channel, String channelChoice) {
+        if (catalog == null) return null;
         if (channelChoice != null) {
             String c = channelChoice.trim().toLowerCase();
             if (c.contains("beta") || c.contains("test") || c.contains("測試")) {
@@ -528,25 +553,17 @@ public final class UpdateService {
         }
 
         // 預設遵循 config.yml
-        String pref = plugin.getConfig().getString("updater.channel", "RELEASE").trim().toUpperCase();
-        String current = plugin.getDescription().getVersion();
-
-        if ("BETA".equals(pref)) {
-            if (catalog.latestBeta() != null && isNewerVersion(current, catalog.latestBeta().tagName())) {
+        if (isBetaChannel(channel)) {
+            if (catalog.latestBeta() != null && isNewerVersion(currentVersion, catalog.latestBeta().tagName())) {
                 return catalog.latestBeta();
             }
-            if (catalog.latestOfficial() != null && isNewerVersion(current, catalog.latestOfficial().tagName())) {
+            if (catalog.latestOfficial() != null && isNewerVersion(currentVersion, catalog.latestOfficial().tagName())) {
                 return catalog.latestOfficial();
             }
             return catalog.latestBeta() != null ? catalog.latestBeta() : catalog.latestOfficial();
         } else {
-            if (catalog.latestOfficial() != null && isNewerVersion(current, catalog.latestOfficial().tagName())) {
-                return catalog.latestOfficial();
-            }
-            if (catalog.latestBeta() != null && isNewerVersion(current, catalog.latestBeta().tagName())) {
-                return catalog.latestBeta();
-            }
-            return catalog.latestOfficial() != null ? catalog.latestOfficial() : catalog.latestBeta();
+            // RELEASE 頻道嚴格忽略測試版，僅選取正式版
+            return catalog.latestOfficial();
         }
     }
 
